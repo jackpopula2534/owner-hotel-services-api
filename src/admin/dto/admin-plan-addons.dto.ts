@@ -30,7 +30,11 @@ export class PlanAddonItemDto {
   @ApiProperty({ example: 'Restaurant', required: false })
   category?: string | null;
 
-  @ApiProperty({ example: 'BOTH', enum: ['HOTEL', 'CAMP', 'BOTH'], description: 'Product line' })
+  @ApiProperty({
+    example: 'BOTH',
+    enum: ['HOTEL', 'CAMP', 'RENTAL', 'BOTH'],
+    description: 'Product line',
+  })
   system: string;
 }
 
@@ -56,7 +60,11 @@ export class AvailableAddonItemDto {
   @ApiProperty({ example: 'Restaurant', required: false })
   category?: string | null;
 
-  @ApiProperty({ example: 'BOTH', enum: ['HOTEL', 'CAMP', 'BOTH'], description: 'Product line' })
+  @ApiProperty({
+    example: 'BOTH',
+    enum: ['HOTEL', 'CAMP', 'RENTAL', 'BOTH'],
+    description: 'Product line',
+  })
   system: string;
 
   @ApiProperty({ example: true })

@@ -24,10 +24,11 @@ export enum AddonBillingCycle {
 
 /**
  * ค่าที่ `add_ons.system` รับได้ (product line ของโมดูล)
- * HOTEL = ขายเฉพาะธุรกิจโรงแรม, CAMP = เฉพาะลานกางเต็นท์, BOTH = ขายได้ทั้งสอง
+ * HOTEL = ขายเฉพาะธุรกิจโรงแรม, CAMP = เฉพาะลานกางเต็นท์, RENTAL = เฉพาะหอพัก,
+ * BOTH = โมดูลกลาง ขายได้ทุกสาย
  * นิยามไว้ที่ DTO เพราะเป็น leaf module — `AddonService` re-export ต่อเป็น ADDON_SYSTEMS
  */
-export const ADDON_SYSTEM_VALUES = ['HOTEL', 'CAMP', 'BOTH'] as const;
+export const ADDON_SYSTEM_VALUES = ['HOTEL', 'CAMP', 'RENTAL', 'BOTH'] as const;
 
 /**
  * DTO สำหรับสร้าง Add-on ใหม่จากหน้า Admin Panel
@@ -71,13 +72,14 @@ export class CreateAddonDto {
   category?: string;
 
   /**
-   * สายธุรกิจที่ขายโมดูลนี้ — โรงแรม (HOTEL), ลานกางเต็นท์ (CAMP) หรือขายได้ทั้งสอง (BOTH)
-   * ต้องเป็น 1 ใน 3 ค่านี้เท่านั้น: ค่าที่พิมพ์ผิดจะทำให้โมดูลหลุดจาก catalog ของทั้งสองสาย
+   * สายธุรกิจที่ขายโมดูลนี้ — โรงแรม (HOTEL), ลานกางเต็นท์ (CAMP), หอพัก (RENTAL) หรือทุกสาย (BOTH)
+   * ต้องเป็น 1 ในค่าเหล่านี้เท่านั้น: ค่าที่พิมพ์ผิดจะทำให้โมดูลหลุดจาก catalog ของทุกสาย
    */
   @ApiPropertyOptional({
     enum: ADDON_SYSTEM_VALUES,
     default: 'BOTH',
-    description: 'Product line: HOTEL | CAMP | BOTH (which business this module is sold for)',
+    description:
+      'Product line: HOTEL | CAMP | RENTAL | BOTH (which business this module is sold for)',
   })
   @IsIn(ADDON_SYSTEM_VALUES, { message: `system must be one of: ${ADDON_SYSTEM_VALUES.join(', ')}` })
   @IsOptional()

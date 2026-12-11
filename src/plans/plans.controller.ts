@@ -38,10 +38,10 @@ export class PlansController {
     summary: 'Get all active plans for Sales Page',
     description:
       'Public endpoint that returns all active subscription plans with sales page information. ' +
-      'Pass ?system=HOTEL|CAMP to return only that product line; omit it to return every plan. ' +
+      'Pass ?system=HOTEL|CAMP|RENTAL to return only that product line; omit it to return every plan. ' +
       'No authentication required.',
   })
-  @ApiQuery({ name: 'system', required: false, enum: ['HOTEL', 'CAMP'] })
+  @ApiQuery({ name: 'system', required: false, enum: ['HOTEL', 'CAMP', 'RENTAL'] })
   @ApiResponse({
     status: 200,
     description: 'Plans retrieved successfully',
@@ -60,13 +60,13 @@ export class PlansController {
   }
 
   /**
-   * Accept only the two real product lines; ignore blanks/garbage so a bad
+   * Accept only the real product lines; ignore blanks/garbage so a bad
    * query string degrades to "show all plans" rather than an empty list.
-   * Plans are always HOTEL or CAMP (never BOTH), so no BOTH pass-through here.
+   * Plans are always HOTEL, CAMP or RENTAL (never BOTH), so no BOTH pass-through here.
    */
-  private normalizeSystemFilter(system?: string): 'HOTEL' | 'CAMP' | null {
+  private normalizeSystemFilter(system?: string): 'HOTEL' | 'CAMP' | 'RENTAL' | null {
     const upper = system?.trim().toUpperCase();
-    return upper === 'HOTEL' || upper === 'CAMP' ? upper : null;
+    return upper === 'HOTEL' || upper === 'CAMP' || upper === 'RENTAL' ? upper : null;
   }
 
   /**

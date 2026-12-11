@@ -2,7 +2,7 @@ import { IsEmail, IsNotEmpty, IsString, MinLength, IsOptional, IsIn } from 'clas
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /** Product line the signup is for — decides which free-trial plan is granted. */
-export const REGISTER_SYSTEMS = ['HOTEL', 'CAMP'] as const;
+export const REGISTER_SYSTEMS = ['HOTEL', 'CAMP', 'RENTAL'] as const;
 export type RegisterSystem = (typeof REGISTER_SYSTEMS)[number];
 
 export class RegisterDto {
@@ -46,7 +46,8 @@ export class RegisterDto {
   @ApiPropertyOptional({
     enum: REGISTER_SYSTEMS,
     default: 'HOTEL',
-    description: 'Which product line to trial: HOTEL (โรงแรม) or CAMP (ลานกางเต็นท์)',
+    description:
+      'Which product line to trial: HOTEL (โรงแรม), CAMP (ลานกางเต็นท์) or RENTAL (หอพัก)',
   })
   @IsIn(REGISTER_SYSTEMS)
   @IsOptional()

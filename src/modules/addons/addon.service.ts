@@ -57,10 +57,10 @@ export const CHILD_ADDON_GRANTS: Record<string, string[]> = {
 };
 
 /**
- * Product lines. `plans.system` is HOTEL | CAMP; `add_ons.system` adds BOTH for
- * modules that work on either line (Restaurant, HR, Inventory, …).
+ * Product lines. `plans.system` is HOTEL | CAMP | RENTAL; `add_ons.system` adds
+ * BOTH for modules that work on every line (Restaurant, HR, Inventory, …).
  */
-export type ProductSystem = 'HOTEL' | 'CAMP';
+export type ProductSystem = 'HOTEL' | 'CAMP' | 'RENTAL';
 export type AddonSystem = ProductSystem | 'BOTH';
 
 /** ค่าที่ `add_ons.system` รับได้ — BOTH = โมดูลกลางที่ขายได้ทั้งสองสาย (นิยามที่ DTO) */
@@ -220,8 +220,10 @@ export class AddonService {
           orderBy: { created_at: 'desc' },
           include: { plans_subscriptions_plan_idToplans: { select: { system: true } } },
         });
-        const system = subscription?.plans_subscriptions_plan_idToplans?.system;
-        return system?.trim().toUpperCase() === 'CAMP' ? 'CAMP' : 'HOTEL';
+        const system = subscription?.plans_subscriptions_plan_idToplans?.system
+          ?.trim()
+          .toUpperCase();
+        return system === 'CAMP' || system === 'RENTAL' ? system : 'HOTEL';
       },
       { ttl: this.CACHE_TTL, namespace: this.CACHE_NS },
     );
@@ -612,7 +614,7 @@ export class AddonService {
    * Public pricing catalog: active modules (optionally filtered to one product
    * line) with their features nested underneath (module ▸ feature).
    *
-   * @param system  'HOTEL' | 'CAMP' — keep modules for that product line only.
+   * @param system  'HOTEL' | 'CAMP' | 'RENTAL' — keep modules for that product line only.
    *                Modules flagged 'BOTH' are always included. Anything else
    *                (undefined/invalid) returns every active module.
    *
@@ -652,12 +654,12 @@ export class AddonService {
   }
 
   /**
-   * Accept only the two real product lines; ignore blanks/garbage so a bad
+   * Accept only the real product lines; ignore blanks/garbage so a bad
    * query string degrades to "show everything" rather than an empty catalog.
    */
-  private normalizeSystemFilter(system?: string): 'HOTEL' | 'CAMP' | null {
+  private normalizeSystemFilter(system?: string): ProductSystem | null {
     const upper = system?.trim().toUpperCase();
-    return upper === 'HOTEL' || upper === 'CAMP' ? upper : null;
+    return upper === 'HOTEL' || upper === 'CAMP' || upper === 'RENTAL' ? upper : null;
   }
 
   async findOne(id: string): Promise<AddonEntity> {

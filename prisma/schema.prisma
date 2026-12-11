@@ -201,6 +201,8 @@ model Property {
   websiteSite              WebsiteSite?
   holidays                 PropertyHoliday[]
   promoCodes               PropertyPromoCode[]
+  rentalResidents          RentalResident[]
+  rentalLeases             RentalLease[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -373,6 +375,8 @@ model Room {
   bookings               Booking[]
   housekeepingTasks      HousekeepingTask[]
   maintenanceTasks       MaintenanceTask[]
+  rentalLeases           RentalLease[]
+  rentalMeterReadings    RentalMeterReading[]
   property               Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
 
   @@unique([propertyId, number])
@@ -8836,4 +8840,200 @@ model HrCompensationChange {
   @@index([tenantId, employeeId, effectiveDate])
   @@index([status, effectiveDate])
   @@map("hr_compensation_changes")
+}
+
+// ============================================================
+// RENTAL SUB-SYSTEM (RentSync) — ระบบหอพัก / อพาร์ตเมนต์รายเดือน
+// ใช้ Property (อาคาร) + Room (ห้องเช่า) ของระบบโรงแรมร่วมกัน เพื่อให้ตึกเดียว
+// ปล่อยได้ทั้งรายวัน (Booking) และรายเดือน (RentalLease)
+// รอบบิล (period) = "YYYY-MM": ค่าเช่าเดือนนั้น + ค่าน้ำ-ไฟที่ใช้ในเดือนนั้น
+// ============================================================
+
+/// ผู้เช่าหอพัก (คนละความหมายกับ SaaS tenant)
+model RentalResident {
+  id         String        @id @default(uuid())
+  tenantId   String?       @db.VarChar(36)
+  propertyId String
+  firstName  String        @db.VarChar(100)
+  lastName   String?       @db.VarChar(100)
+  phone      String?       @db.VarChar(30)
+  email      String?       @db.VarChar(191)
+  /// เลขบัตรประชาชน/พาสปอร์ต — ข้อมูลส่วนบุคคล (PDPA) แสดงแบบปิดบังในรายการ
+  idCardNo   String?       @db.VarChar(20)
+  /// LINE userId (เมื่อผูกกับ LINE OA ในเฟสถัดไป)
+  lineUserId String?       @db.VarChar(64)
+  /// SHA-256 ของลิงก์พอร์ทัลผู้เช่า (/rent/<token>) — เก็บเฉพาะ hash, ออกใหม่ = ลิงก์เก่าใช้ไม่ได้
+  portalTokenHash     String?   @unique @db.VarChar(64)
+  portalTokenIssuedAt DateTime?
+  /// รหัสผูก LINE ชั่วคราว — ผู้เช่าพิมพ์ "เชื่อมหอพัก <รหัส>" หา LINE OA ของหอ
+  lineLinkCode        String?   @unique @db.VarChar(12)
+  lineLinkCodeExpiresAt DateTime?
+  lineLinkedAt        DateTime?
+  note       String?       @db.Text
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  property   Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  leases     RentalLease[]
+
+  @@index([tenantId])
+  @@index([propertyId])
+  @@map("rental_residents")
+}
+
+/// สัญญาเช่ารายเดือน — 1 ห้องมีสัญญา active ได้ครั้งละ 1 ฉบับ
+model RentalLease {
+  id                 String          @id @default(uuid())
+  tenantId           String?         @db.VarChar(36)
+  propertyId         String
+  roomId             String
+  residentId         String
+  /// active | ended
+  status             String          @default("active") @db.VarChar(20)
+  startDate          DateTime        @db.Date
+  endDate            DateTime?       @db.Date
+  movedOutAt         DateTime?       @db.Date
+  monthlyRent        Decimal         @db.Decimal(10, 2)
+  deposit            Decimal         @default(0.00) @db.Decimal(10, 2)
+  advanceRent        Decimal         @default(0.00) @db.Decimal(10, 2)
+  /// เงินประกันที่คืนจริงตอนย้ายออก (หลังหักค่าเสียหาย)
+  depositRefunded    Decimal?        @db.Decimal(10, 2)
+  depositDeductions  Json?
+  commonFee          Decimal         @default(0.00) @db.Decimal(10, 2)
+  parkingFee         Decimal         @default(0.00) @db.Decimal(10, 2)
+  /// วันครบกำหนดชำระในเดือนถัดจากรอบบิล (1-28)
+  billingDueDay      Int             @default(5)
+  /// คิดค่าเช่าตามจำนวนวันในเดือนที่ย้ายเข้า/ย้ายออก
+  prorate            Boolean         @default(true)
+  lateFeePerDay      Decimal         @default(0.00) @db.Decimal(10, 2)
+  lateFeeMax         Decimal?        @db.Decimal(10, 2)
+  /// เลขมิเตอร์ ณ วันเข้าอยู่ — ใช้เป็นค่าเริ่มต้นของการจดครั้งแรก
+  electricMeterStart Decimal?        @db.Decimal(12, 2)
+  waterMeterStart    Decimal?        @db.Decimal(12, 2)
+  note               String?         @db.Text
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  property           Property        @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  room               Room            @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  resident           RentalResident  @relation(fields: [residentId], references: [id], onDelete: Restrict)
+  invoices           RentalInvoice[]
+
+  @@index([tenantId])
+  @@index([propertyId, status])
+  @@index([roomId, status])
+  @@index([residentId])
+  @@map("rental_leases")
+}
+
+/// อัตราค่าน้ำ/ค่าไฟต่อรอบบิล ต่ออาคาร
+/// mode = at_cost → ratePerUnit = บิลหลัก ÷ หน่วยรวม (ตามประกาศ สคบ. 2568: ห้ามบวกกำไร)
+/// mode = flat    → ratePerUnit ที่เจ้าของตั้ง (ระบบเทียบกับต้นทุนจริงและเตือนเมื่อเกิน)
+model RentalUtilityRate {
+  id               String   @id @default(uuid())
+  tenantId         String?  @db.VarChar(36)
+  propertyId       String
+  period           String   @db.VarChar(7)
+  /// electric | water
+  utility          String   @db.VarChar(10)
+  mode             String   @default("at_cost") @db.VarChar(10)
+  masterBillAmount Decimal? @db.Decimal(12, 2)
+  masterBillUnits  Decimal? @db.Decimal(12, 2)
+  costPerUnit      Decimal? @db.Decimal(10, 4)
+  ratePerUnit      Decimal  @db.Decimal(10, 4)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([propertyId, period, utility])
+  @@index([tenantId])
+  @@map("rental_utility_rates")
+}
+
+/// เลขมิเตอร์ที่จดต่อห้อง ต่อรอบบิล
+model RentalMeterReading {
+  id            String   @id @default(uuid())
+  tenantId      String?  @db.VarChar(36)
+  propertyId    String
+  roomId        String
+  period        String   @db.VarChar(7)
+  /// electric | water
+  utility       String   @db.VarChar(10)
+  previousValue Decimal  @db.Decimal(12, 2)
+  currentValue  Decimal  @db.Decimal(12, 2)
+  units         Decimal  @db.Decimal(12, 2)
+  photoUrl      String?  @db.VarChar(500)
+  /// ระบบเตือนค่าผิดปกติ (หน่วยพุ่ง/ต่ำผิดปกติเทียบเดือนก่อน)
+  flagged       Boolean  @default(false)
+  flagReason    String?  @db.VarChar(200)
+  readById      String?  @db.VarChar(36)
+  readAt        DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  room          Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, period, utility])
+  @@index([tenantId])
+  @@index([propertyId, period])
+  @@map("rental_meter_readings")
+}
+
+/// บิลค่าเช่ารายเดือน — 1 สัญญามีบิลที่ไม่ถูกยกเลิกได้ 1 ใบต่อรอบบิล (ตรวจใน service;
+/// บิลที่ void แล้วเก็บไว้เป็นประวัติ จึงไม่ใส่ unique ที่ระดับ DB)
+model RentalInvoice {
+  id            String              @id @default(uuid())
+  tenantId      String?             @db.VarChar(36)
+  propertyId    String
+  roomId        String
+  leaseId       String
+  period        String              @db.VarChar(7)
+  invoiceNo     String              @db.VarChar(40)
+  /// unpaid | paid | void (overdue คำนวณตอนอ่านจาก dueDate)
+  status        String              @default("unpaid") @db.VarChar(20)
+  issueDate     DateTime            @default(now())
+  dueDate       DateTime            @db.Date
+  subtotal      Decimal             @db.Decimal(12, 2)
+  lateFee       Decimal             @default(0.00) @db.Decimal(12, 2)
+  total         Decimal             @db.Decimal(12, 2)
+  paidAmount    Decimal             @default(0.00) @db.Decimal(12, 2)
+  paidAt        DateTime?
+  /// promptpay | transfer | cash
+  paymentMethod String?             @db.VarChar(20)
+  paymentRef    String?             @db.VarChar(100)
+  slipUrl       String?             @db.VarChar(500)
+  /// ผู้เช่าส่งสลิปผ่านพอร์ทัล — รอเจ้าของตรวจ (status ยังเป็น unpaid จนกว่าจะอนุมัติ)
+  slipSubmittedAt    DateTime?
+  slipAmount         Decimal?        @db.Decimal(12, 2)
+  slipRejectedReason String?         @db.VarChar(200)
+  /// การแจ้งเตือนทาง LINE ล่าสุด (กันส่งซ้ำในวันเดียว / หลาย instance)
+  lastReminderAt     DateTime?
+  reminderCount      Int             @default(0)
+  voidReason    String?             @db.VarChar(200)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  lease         RentalLease         @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  items         RentalInvoiceItem[]
+
+  @@unique([propertyId, invoiceNo])
+  @@index([leaseId, period])
+  @@index([tenantId])
+  @@index([propertyId, period])
+  @@index([status])
+  @@map("rental_invoices")
+}
+
+/// รายการในบิล (ค่าห้อง / ค่าไฟ / ค่าน้ำ / ส่วนกลาง / ที่จอดรถ / อื่นๆ)
+model RentalInvoiceItem {
+  id          String        @id @default(uuid())
+  tenantId    String?       @db.VarChar(36)
+  invoiceId   String
+  /// rent | electric | water | common | parking | other
+  kind        String        @db.VarChar(20)
+  description String        @db.VarChar(200)
+  quantity    Decimal       @default(1.00) @db.Decimal(12, 2)
+  unitPrice   Decimal       @db.Decimal(12, 4)
+  amount      Decimal       @db.Decimal(12, 2)
+  sortOrder   Int           @default(0)
+  invoice     RentalInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([invoiceId])
+  @@map("rental_invoice_items")
 }

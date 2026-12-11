@@ -90,6 +90,18 @@ describe('OnboardingController', () => {
       expect(service.registerHotel).toHaveBeenCalledWith(dto, 14, 'CAMP');
     });
 
+    it('should register a dormitory on the RENTAL product line', async () => {
+      const dto: CreateTenantDto = {
+        name: 'Test Mansion',
+      };
+
+      mockOnboardingService.registerHotel.mockResolvedValue(mockOnboardingResult);
+
+      await controller.registerHotel(dto, 'rental');
+
+      expect(service.registerHotel).toHaveBeenCalledWith(dto, 14, 'RENTAL');
+    });
+
     it('should fall back to HOTEL for an unknown system', async () => {
       const dto: CreateTenantDto = {
         name: 'Test Hotel',

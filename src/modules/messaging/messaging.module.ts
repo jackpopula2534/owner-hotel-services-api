@@ -8,6 +8,7 @@ import { FacebookMessagingService } from './facebook-messaging.service';
 import { AutoReplyService } from './auto-reply.service';
 import { ChannelIntegrationService } from './channel-integration.service';
 import { MessagingGateway } from './messaging.gateway';
+import { LineTextHookRegistry } from './line-text-hooks';
 
 @Module({
   imports: [ConfigModule, PrismaModule],
@@ -19,12 +20,14 @@ import { MessagingGateway } from './messaging.gateway';
     AutoReplyService,
     ChannelIntegrationService,
     MessagingGateway,
+    LineTextHookRegistry,
   ],
   exports: [
     MessagingService,
     LineMessagingService,
     FacebookMessagingService,
     ChannelIntegrationService,
+    LineTextHookRegistry,
   ],
 })
 export class MessagingModule {}

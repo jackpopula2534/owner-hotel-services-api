@@ -32,7 +32,10 @@ export class QueryAddonDto {
    * กรองตามสายธุรกิจ: 'HOTEL' คืนโมดูลของโรงแรม + โมดูลกลาง (BOTH), 'CAMP' ก็เช่นกัน
    * ค่าที่ไม่รู้จักถูกมองข้าม (คืนทุกสาย) เหมือน /addons/public
    */
-  @ApiPropertyOptional({ enum: ['HOTEL', 'CAMP'], description: 'สายธุรกิจ (โรงแรม / ลานกางเต็นท์)' })
+  @ApiPropertyOptional({
+    enum: ['HOTEL', 'CAMP', 'RENTAL'],
+    description: 'สายธุรกิจ (โรงแรม / ลานกางเต็นท์ / หอพัก)',
+  })
   @IsString()
   @IsOptional()
   system?: string;

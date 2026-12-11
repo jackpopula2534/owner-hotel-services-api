@@ -8,19 +8,36 @@ import { TenantStatus } from '../tenants/entities/tenant.entity';
 import { SubscriptionStatus } from '../subscriptions/entities/subscription.entity';
 import { AcceptDpaDto } from './dto/accept-dpa.dto';
 
-export type OnboardingSystem = 'HOTEL' | 'CAMP';
+export type OnboardingSystem = 'HOTEL' | 'CAMP' | 'RENTAL';
 
-/** Free-trial plan for each product line. Both are seeded by `seedPlans()`. */
+/** Free-trial plan for each product line. All are seeded by `seedPlans()`. */
 const TRIAL_PLAN_CODE: Record<OnboardingSystem, string> = {
   HOTEL: 'FREE',
   CAMP: 'CAMP_FREE',
+  RENTAL: 'RENT_FREE',
 };
 
 /** Stored on `tenants.property_type` so the tenant remembers which line it signed up for. */
 const PROPERTY_TYPE: Record<OnboardingSystem, string> = {
   HOTEL: 'hotel',
   CAMP: 'campground',
+  RENTAL: 'rental',
 };
+
+/** Name of the default property created at signup. */
+const DEFAULT_PROPERTY_NAME: Record<OnboardingSystem, string> = {
+  HOTEL: 'โรงแรมหลัก',
+  CAMP: 'ลานกางเต็นท์หลัก',
+  RENTAL: 'หอพักหลัก',
+};
+
+/** Parse a client-supplied product line; anything unknown is a hotel signup. */
+export function parseOnboardingSystem(system?: string | null): OnboardingSystem {
+  const upper = String(system ?? '')
+    .trim()
+    .toUpperCase();
+  return upper === 'CAMP' || upper === 'RENTAL' ? upper : 'HOTEL';
+}
 
 export interface OnboardingResult {
   tenant: any;
@@ -74,7 +91,7 @@ export class OnboardingService {
       trialEndsAt,
     });
 
-    // 2. ใช้ Free Trial Plan ของ product line ที่เลือก (FREE / CAMP_FREE)
+    // 2. ใช้ Free Trial Plan ของ product line ที่เลือก (FREE / CAMP_FREE / RENT_FREE)
     const planCode = TRIAL_PLAN_CODE[system] ?? TRIAL_PLAN_CODE.HOTEL;
     const trialPlan = await this.plansService.findByCode(planCode);
     if (!trialPlan) {
@@ -106,7 +123,7 @@ export class OnboardingService {
     const defaultProperty = await this.prisma.property.create({
       data: {
         tenantId: tenant.id,
-        name: createTenantDto.name || (system === 'CAMP' ? 'ลานกางเต็นท์หลัก' : 'โรงแรมหลัก'),
+        name: createTenantDto.name || DEFAULT_PROPERTY_NAME[system] || DEFAULT_PROPERTY_NAME.HOTEL,
         code: propertyCode,
         location: createTenantDto.address || null,
         phone: createTenantDto.phone || null,

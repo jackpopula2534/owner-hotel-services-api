@@ -136,7 +136,7 @@ export class SubscriptionFeatureItemDto {
 
   @ApiPropertyOptional({
     example: 'BOTH',
-    enum: ['HOTEL', 'CAMP', 'BOTH'],
+    enum: ['HOTEL', 'CAMP', 'RENTAL', 'BOTH'],
     description: 'สายธุรกิจที่ add-on ขายได้ (add_ons.system)',
   })
   system?: string;

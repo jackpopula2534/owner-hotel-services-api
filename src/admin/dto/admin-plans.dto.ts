@@ -12,7 +12,7 @@ import {
 } from 'class-validator';
 
 /** สายธุรกิจของแผน — ไม่มี 'BOTH' เพราะแผนหนึ่งแผนขายได้ธุรกิจเดียว */
-export const PLAN_SYSTEM_VALUES = ['HOTEL', 'CAMP'] as const;
+export const PLAN_SYSTEM_VALUES = ['HOTEL', 'CAMP', 'RENTAL'] as const;
 
 // ============ Request DTOs ============
 

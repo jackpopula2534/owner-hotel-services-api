@@ -165,7 +165,9 @@ export class AuthService {
 
     // Auto-create Tenant + Trial Subscription (Step 2 & 3 of registration flow)
     let onboardingResult = null;
-    const tenantName = hotelName || `${firstName}'s ${system === 'CAMP' ? 'Campground' : 'Hotel'}`;
+    const tenantName =
+      hotelName ||
+      `${firstName}'s ${system === 'CAMP' ? 'Campground' : system === 'RENTAL' ? 'Apartment' : 'Hotel'}`;
 
     try {
       onboardingResult = await this.onboardingService.registerHotel(
@@ -176,7 +178,7 @@ export class AuthService {
           email: email,
         },
         14, // 14-day trial
-        system, // decides which free-trial plan is granted (FREE vs CAMP_FREE)
+        system, // decides which free-trial plan is granted (FREE / CAMP_FREE / RENT_FREE)
       );
 
       // Link user to the newly created tenant

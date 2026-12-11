@@ -158,6 +158,28 @@ describe('OnboardingService', () => {
       expect(subscriptionsService.create).toHaveBeenCalled();
     });
 
+    it('should grant RENT_FREE and a rental property type for a RENTAL signup', async () => {
+      mockTenantsService.create.mockResolvedValue({ id: 'tenant-r', name: 'บ้านสวนแมนชั่น' });
+      mockPlansService.findByCode.mockResolvedValue({
+        id: 'plan-r',
+        code: 'RENT_FREE',
+        name: 'ทดลองฟรี (หอพัก)',
+      });
+      mockSubscriptionsService.create.mockResolvedValue({ id: 'sub-r' });
+      mockPrismaServiceForOnboarding.property.create.mockResolvedValue({ id: 'prop-r' });
+
+      const result = await service.registerHotel({ name: '' }, 14, 'RENTAL');
+
+      expect(plansService.findByCode).toHaveBeenCalledWith('RENT_FREE');
+      expect(tenantsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ propertyType: 'rental' }),
+      );
+      expect(mockPrismaServiceForOnboarding.property.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ name: 'หอพักหลัก' }) }),
+      );
+      expect(result.system).toBe('RENTAL');
+    });
+
     it('should throw when free trial plan is not found', async () => {
       const mockTenant = {
         id: 'tenant-1',

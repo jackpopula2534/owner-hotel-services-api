@@ -10,7 +10,11 @@ import { TenantContextService } from '../common/tenant/tenant-context.service';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 import { CreateCompanyDto } from './dto/create-company.dto';
-import { PlanProductLine, planProductLine } from '../subscription/plan-change-policy';
+import {
+  PlanProductLine,
+  planProductLine,
+  productLineFromPropertyType,
+} from '../subscription/plan-change-policy';
 import { InviteUserDto } from './dto/invite-user.dto';
 
 export interface TenantWithUserRole {
@@ -108,6 +112,7 @@ export const TENANT_MANAGER_ROLES: ReadonlyArray<string> = Object.freeze([
 const PROPERTY_TYPE_BY_LINE: Record<PlanProductLine, string> = {
   HOTEL: 'hotel',
   CAMP: 'campground',
+  RENTAL: 'rental',
 };
 
 @Injectable()
@@ -333,7 +338,7 @@ export class TenantsService {
       const userLine = await this.resolveUserProductLine(userId);
       const requestedType = createCompanyDto.propertyType?.trim().toLowerCase();
       if (userLine && requestedType) {
-        const requestedLine: PlanProductLine = requestedType === 'campground' ? 'CAMP' : 'HOTEL';
+        const requestedLine: PlanProductLine = productLineFromPropertyType(requestedType);
         if (requestedLine !== userLine) {
           throw new BadRequestException({
             code: 'CROSS_PRODUCT_LINE',
@@ -441,7 +446,7 @@ export class TenantsService {
     }
     for (const membership of memberships) {
       const type = membership.tenant?.property_type?.toLowerCase();
-      if (type) return type === 'campground' ? 'CAMP' : 'HOTEL';
+      if (type) return productLineFromPropertyType(type);
     }
     return null;
   }

@@ -1051,7 +1051,8 @@ export class TenantUsersService {
         this.addonService.getActiveAddons(tenantId),
         this.subscriptionsService.findByTenantId(tenantId),
       ]);
-      system = sys;
+      // RENTAL (หอพัก) has no terminal of its own yet — it runs on the hotel terminal.
+      system = sys === 'CAMP' ? 'CAMP' : 'HOTEL';
       activeCodes = new Set(addons.filter((a) => a.isActive).map((a) => a.code));
       isTrial = subscription?.status === 'trial';
     } catch (err) {

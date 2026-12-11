@@ -1,4 +1,10 @@
-import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  BadRequestException,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import * as crypto from 'crypto';
 import * as https from 'https';
@@ -7,6 +13,7 @@ import * as path from 'path';
 import { AutoReplyService } from './auto-reply.service';
 import { ChannelIntegrationService } from './channel-integration.service';
 import { MessagingGateway } from './messaging.gateway';
+import { LineTextHookRegistry } from './line-text-hooks';
 import { LineWebhookBody, LineWebhookEvent } from './dto/messaging.dto';
 
 const LINE_REPLY_URL = 'https://api.line.me/v2/bot/message/reply';
@@ -28,6 +35,7 @@ export class LineMessagingService {
     private readonly autoReplyService: AutoReplyService,
     private readonly channelIntegration: ChannelIntegrationService,
     private readonly gateway: MessagingGateway,
+    @Optional() private readonly textHooks?: LineTextHookRegistry,
   ) {}
 
   // ─── Webhook Signature Verification ──────────────────────────────────────────
@@ -118,8 +126,12 @@ export class LineMessagingService {
 
       this.logger.log(`[LINE] Inbound from userId=${userId} conversationId=${conversation.id}`);
 
-      // 5. Auto-reply check
-      const replyText = await this.autoReplyService.findMatchingTemplate(tenantId, 'LINE', text);
+      // 5. Feature hooks (e.g. rental account linking) answer before auto-reply
+      const hookReply = (await this.textHooks?.run(tenantId, userId, text)) ?? null;
+
+      // 6. Auto-reply check
+      const replyText =
+        hookReply ?? (await this.autoReplyService.findMatchingTemplate(tenantId, 'LINE', text));
 
       if (replyText && event.replyToken) {
         await this.replyMessage(accessToken, event.replyToken, replyText);
@@ -458,6 +470,42 @@ export class LineMessagingService {
     });
 
     this.logger.log(`[LINE] Outbound by staff=${staffId} to conversationId=${conversationId}`);
+  }
+
+  // ─── System push (no staff) ──────────────────────────────────────────────────
+
+  /**
+   * Push a system text (bill issued, payment reminder…) to a LINE user of the
+   * tenant's OA. Returns false — never throws — when the tenant has no LINE OA
+   * connected or LINE refuses, so a batch job can carry on with the next one.
+   */
+  async pushText(tenantId: string, lineUserId: string, text: string): Promise<boolean> {
+    const creds = await this.channelIntegration.getLineCredentials(tenantId);
+    if (!creds?.channelAccessToken) return false;
+    try {
+      await this.pushMessage(creds.channelAccessToken, lineUserId, text);
+    } catch (err) {
+      this.logger.warn(`[LINE] system push failed tenant=${tenantId}: ${(err as Error).message}`);
+      return false;
+    }
+    const conversation = await this.prisma.conversation.findFirst({
+      where: { tenantId, channel: 'LINE', externalId: lineUserId },
+      select: { id: true },
+    });
+    if (conversation) {
+      await this.prisma.message.create({
+        data: {
+          conversationId: conversation.id,
+          tenantId,
+          channel: 'LINE',
+          direction: 'OUTBOUND',
+          messageType: 'text',
+          content: text,
+          isAutoReply: true,
+        },
+      });
+    }
+    return true;
   }
 
   // ─── Helper: Upsert Conversation ─────────────────────────────────────────────

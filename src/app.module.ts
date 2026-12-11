@@ -18,6 +18,7 @@ import { BookingsModule } from './modules/bookings/bookings.module';
 import { RoomsModule } from './modules/rooms/rooms.module';
 import { HotelMap3dModule } from './modules/hotel-map3d/hotel-map3d.module';
 import { CampModule } from './modules/camp/camp.module';
+import { RentalModule } from './modules/rental/rental.module';
 import { PropertiesModule } from './modules/properties/properties.module';
 import { RestaurantModule } from './modules/restaurant/restaurant.module';
 import { HrModule } from './modules/hr/hr.module';
@@ -147,6 +148,7 @@ import { TenantGuard } from './common/guards/tenant.guard';
     RoomsModule,
     HotelMap3dModule,
     CampModule,
+    RentalModule,
     PropertiesModule,
     RestaurantModule,
     HrModule,
